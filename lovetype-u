@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LoveType U — 大学生のための恋愛タイプ16ライト診断</title>
+  <meta name="description" content="大学生活だけに絞った“恋愛タイプ16”ライト診断。結果保存・共有対応。近日『タイプ別恋愛シミュレーター』搭載予定。学習用実装。">
+  <style>
+    :root{
+      --bg:#111827; --panel:#0f172a; --text:#f8fafc; --sub:#cbd5e1; --line:#243244;
+      --accent:#60a5fa; --accent2:#a78bfa;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+    .wrap{max-width:720px;margin:0 auto;padding:20px}
+    header{display:flex;align-items:center;gap:10px}
+    .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent2));display:grid;place-items:center;font-weight:800}
+    h1{font-size:1.3rem;margin:0}
+    .muted{color:var(--sub)}
+    main{display:grid;gap:12px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+    .section{padding:16px}
+    .progress{height:8px;background:#0b1220;border:1px solid #0d2039;border-radius:99px;overflow:hidden}
+    .bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .25s}
+    .q h2{font-size:1.1rem;margin:8px 0 10px}
+    .opt{display:flex;flex-direction:column;gap:10px}
+    button.choice{appearance:none;border:1px solid var(--line);background:#0b1320;color:var(--text);padding:12px;border-radius:12px;text-align:left;cursor:pointer}
+    button.choice:focus{outline:2px solid #3b82f6;outline-offset:2px}
+    .grid{display:grid;gap:12px}
+    @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+    .btn{appearance:none;border:1px solid var(--line);background:#0b1320;color:var(--text);padding:10px 12px;border-radius:10px;cursor:pointer}
+    .btn.primary{border-color:transparent;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+    .list{margin:0;padding-left:18px}
+    .badge{display:inline-block;background:#0e1a2e;border:1px solid var(--line);border-radius:999px;padding:.2rem .55rem;font-size:.85rem;margin-right:.3rem}
+    footer{color:#94a3b8;font-size:.85rem;margin-top:10px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo" aria-hidden="true">U</div>
+      <div>
+        <h1>LoveType U — 大学生のための恋愛タイプ16ライト診断</h1>
+        <p class="muted">大学生活の場面だけで直感回答（どちらかと言えばでOK）。教育目的の学習用実装です。</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="card section" aria-label="進捗">
+        <div class="progress" aria-hidden="true"><div id="bar" class="bar"></div></div>
+        <p class="muted" style="margin-top:8px">※第三者サービスの正式版とは無関係。授業の学び（<code>querySelectorAll()</code> / <code>forEach()</code> / <code>localStorage</code>）を使った最小実装。</p>
+      </section>
+
+      <section id="quiz" class="card section q" aria-live="polite"></section>
+      <section id="result" class="card section" style="display:none"></section>
+
+      <!-- 近日公開：タイプ別恋愛シミュレーター -->
+      <section class="card section" id="simu">
+        <h2>💌 近日公開：タイプ別恋愛シミュレーター</h2>
+        <p class="muted">
+          恋愛タイプ16の4軸登録後、相性タイプのキャラ（例：Lead×Earnestの先輩、Passionate×Cuddlyの同級生）が登場。
+          選択肢で<strong>好感度</strong>・<strong>信頼度</strong>が上下し、「理想的な相性」「真逆からの成長」「価値観衝突」の3ルートへ分岐。
+          各エンディング後に<strong>心理分析レポート</strong>を表示予定（大学の文脈：ゼミ・サークル・学園祭・就活準備）。
+        </p>
+        <ul class="list">
+          <li>最小実装：3話×3エンディング → 学内テストで改善</li>
+          <li>UIはテンプレ化し、<code>querySelectorAll()</code>と<code>forEach()</code>でイベント束ね</li>
+          <li>数値はローカルのみ保持（提出用に個人情報は保存しない）</li>
+        </ul>
+        <button class="btn" disabled title="Coming soon">準備中</button>
+      </section>
+
+      <div style="display:flex;gap:8px">
+        <button id="restart" class="btn" style="display:none">もう一度</button>
+        <button id="share" class="btn primary" style="display:none">結果をシェア</button>
+        <button id="history" class="btn" style="display:none">履歴</button>
+      </div>
+    </main>
+
+    <footer>© 2025 LoveType U / 学内課題用。個人情報は保存しません（<code>localStorage</code>にタイプ履歴のみ）。</footer>
+  </div>
+
+<script>
+  // --- 大学生活に限定した12問（LF/CA/RP/OE 各3問） ---
+  // 軸：Lead/Follow, Cuddly/Accept, Realistic/Passionate, Optimistic/Earnest
+  // コード：L/F, C/A, R/P, O/E
+  const QUESTIONS = [
+    // LF: 主導か歩調合わせか
+    {axis:'LF', q:'新歓後のごはん選び。', a:{t:'自分が提案して店を決める', v:'L'}, b:{t:'相手の行きたい店に合わせる', v:'F'}},
+    {axis:'LF', q:'レポートの進め方。', a:{t:'自分のペースで進めたい', v:'L'}, b:{t:'相手の進度に合わせて調整', v:'F'}},
+    {axis:'LF', q:'デート当日の予定変更。', a:{t:'こちらから主導して組み直す', v:'L'}, b:{t:'相手の都合に柔軟に寄せる', v:'F'}},
+
+    // CA: 甘えたいか甘えられたいか
+    {axis:'CA', q:'疲れている恋人への接し方。', a:{t:'自分が甘えたい・癒されたい', v:'C'}, b:{t:'相手を甘やかして支えたい', v:'A'}},
+    {axis:'CA', q:'サークル後の連絡。', a:{t:'「今日もがんばった、褒めて！」', v:'C'}, b:{t:'「おつかれ！何か手伝える？」', v:'A'}},
+    {axis:'CA', q:'プレゼン前。', a:{t:'励まして欲しい', v:'C'}, b:{t:'励ましてあげたい', v:'A'}},
+
+    // RP: 現実的か情熱的か
+    {axis:'RP', q:'記念日の過ごし方。', a:{t:'コスパと現実性を重視', v:'R'}, b:{t:'雰囲気とサプライズを重視', v:'P'}},
+    {axis:'RP', q:'旅行計画。', a:{t:'予算と移動時間を最優先', v:'R'}, b:{t:'行きたい場所の熱量を最優先', v:'P'}},
+    {axis:'RP', q:'恋の駆け引き。', a:{t:'無理はしない・現実的に進める', v:'R'}, b:{t:'感情の波に素直に押す', v:'P'}},
+
+    // OE: 楽観自由か実直まじめか
+    {axis:'OE', q:'連絡のルール。', a:{t:'自由でOK。気楽にいきたい', v:'O'}, b:{t:'頻度や時間帯は決めておきたい', v:'E'}},
+    {axis:'OE', q:'課題とデートが重なった。', a:{t:'臨機応変に切り替える', v:'O'}, b:{t:'事前に合意した計画を守る', v:'E'}},
+    {axis:'OE', q:'SNSでの関係公開。', a:{t:'その時のノリで投稿する', v:'O'}, b:{t:'二人で方針を決めて運用', v:'E'}},
+  ];
+
+  // 軸の説明を合成して16タイプ相当を表現
+  const AXIS_DESC = {
+    L:'主導的（Lead）', F:'歩調合わせ（Follow）',
+    C:'甘えたい（Cuddly）', A:'甘えられたい（Accept）',
+    R:'現実的（Realistic）', P:'情熱的（Passionate）',
+    O:'楽観・自由（Optimistic）', E:'実直・まじめ（Earnest)'
+  };
+
+  function describe(type){
+    const [LF,CA,RP,OE] = [...type];
+    return `${AXIS_DESC[LF]}／${AXIS_DESC[CA]}／${AXIS_DESC[RP]}／${AXIS_DESC[OE]}。`;
+  }
+
+  const bar = document.getElementById('bar');
+  const quizEl = document.getElementById('quiz');
+  const resultEl = document.getElementById('result');
+  const restartBtn = document.getElementById('restart');
+  const shareBtn = document.getElementById('share');
+  const histBtn = document.getElementById('history');
+
+  let idx=0; const score={L:0,F:0,C:0,A:0,R:0,P:0,O:0,E:0};
+
+  function render(){
+    const p = Math.round(idx/QUESTIONS.length*100); bar.style.width=p+'%';
+    if(idx>=QUESTIONS.length){ showResult(); return; }
+    const {q,a,b,axis} = QUESTIONS[idx];
+    quizEl.innerHTML = `
+      <h2>Q${idx+1}／${QUESTIONS.length}</h2>
+      <p style="margin:0 0 10px">${q}</p>
+      <div class="opt">
+        <button class="choice" data-axis="${axis}" data-v="${a.v}">A. ${a.t}</button>
+        <button class="choice" data-axis="${axis}" data-v="${b.v}">B. ${b.t}</button>
+      </div>`;
+    quizEl.querySelectorAll('button.choice').forEach(btn=>{
+      btn.addEventListener('click',()=>{ score[btn.dataset.v]++; idx++; render(); });
+    });
+  }
+
+  function buildType(){
+    const LF = score.L>=score.F?'L':'F';
+    const CA = score.C>=score.A?'C':'A';
+    const RP = score.R>=score.P?'R':'P';
+    const OE = score.O>=score.E?'O':'E';
+    return LF+CA+RP+OE;
+  }
+
+  function tips(type){
+    const [LF,CA,RP,OE]=[...type];
+    const t1 = LF==='L'? '提案役を引き受けつつ相手の希望も確認' : '相手に合わせつつ自分の要望も言語化';
+    const t2 = CA==='C'? '弱みを見せて距離を縮める' : '相手を労って安心感を作る';
+    const t3 = RP==='R'? '現実的な範囲で計画→実行' : '熱意の共有→体験価値を設計';
+    const t4 = OE==='O'? '自由度を残し衝突を回避' : '事前合意とルールで安心感';
+    return [t1,t2,t3,t4];
+  }
+
+  function complement(type){
+    const opp = {L:'F',F:'L',C:'A',A:'C',R:'P',P:'R',O:'E',E:'O'};
+    return type.split('').map(ch=>opp[ch]).join('');
+  }
+
+  function showResult(){
+    const type = buildType();
+    const desc = describe(type);
+    const [a,b,c,d]=tips(type);
+    const comp = complement(type);
+
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    rec.unshift({date:new Date().toLocaleString(), type});
+    localStorage.setItem('ltu_hist', JSON.stringify(rec.slice(0,10)));
+
+    quizEl.style.display='none';
+    resultEl.style.display='block';
+    restartBtn.style.display='inline-block';
+    shareBtn.style.display='inline-block';
+    histBtn.style.display='inline-block';
+
+    resultEl.innerHTML = `
+      <h2>結果：<span class="badge">${type}</span></h2>
+      <p class="muted">${desc}</p>
+      <div class="grid" style="margin-top:8px">
+        <div class="card section"><strong>スコア</strong><br>
+          <span class="badge">L:${score.L}</span> <span class="badge">F:${score.F}</span>
+          <span class="badge">C:${score.C}</span> <span class="badge">A:${score.A}</span>
+          <span class="badge">R:${score.R}</span> <span class="badge">P:${score.P}</span>
+          <span class="badge">O:${score.O}</span> <span class="badge">E:${score.E}</span>
+        </div>
+        <div class="card section"><strong>大学恋愛のコツ</strong>
+          <ul class="list"><li>${a}</li><li>${b}</li><li>${c}</li><li>${d}</li></ul>
+          <div style="margin-top:8px" class="muted">相性の例：<span class="badge">${comp}</span>（反対傾向）</div>
+        </div>
+      </div>`;
+  }
+
+  restartBtn.addEventListener('click',()=>{ idx=0; for(const k in score) score[k]=0; resultEl.style.display='none'; quizEl.style.display='block'; render(); });
+  shareBtn.addEventListener('click', async()=>{
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    const latest = rec[0]? rec[0].type : buildType();
+    const text = `LoveType U 診断結果: ${latest}`;
+    if(navigator.share){ try{ await navigator.share({title:'LoveType U', text, url: location.href}); }catch(_){} }
+    else{ try{ await navigator.clipboard.writeText(text); alert('結果をコピーしました'); }catch(_){} }
+  });
+  histBtn.addEventListener('click',()=>{
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    const ul = rec.map(r=>`<li>${r.date} — <strong>${r.type}</strong></li>`).join('') || '<li>まだ履歴がありません</li>';
+    resultEl.insertAdjacentHTML('beforeend', `<div class="card section"><strong>過去の結果</strong><ul class="list">${ul}</ul></div>`);
+  });
+
+  render();
+</script>
+</body>
+</html>
